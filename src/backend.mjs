@@ -1,9 +1,11 @@
+import * as ProjectLifecycle from './project-lifecycle.mjs';
 import {watchActionIcons} from './action-icons.mjs';
 import { createClient } from '@supabase/supabase-js';
 import { WorkspaceSync } from './sync.mjs';
 import * as ProjectReport from './project-report.mjs';
 import {pickProfile} from './profiles.mjs';
 window.ProjectReport=ProjectReport;
+window.ProjectLifecycle=ProjectLifecycle;
 watchActionIcons();
 
 const url = SUPABASE_URL;
@@ -15,7 +17,7 @@ const setupToken=callbackError.get('setup')||'';
 if (callbackError.has('error')||callbackError.has('setup')) {
   history.replaceState(null, '', location.pathname + location.search);
 }
-const client = createClient(url, key);
+const client = createClient(url, key,{global:{fetch:(input,options={})=>fetch(input,{...options,signal:options.signal||AbortSignal.timeout(20000)})}});
 let sync;
 const style = document.createElement('style');
 style.textContent = `
@@ -119,7 +121,10 @@ async function read() {
   return data;
 }
 async function connect() {
-  const session=await signIn();
+  panel('Opening waku…','Connecting to your workspace.');
+  const startupTimer=setTimeout(()=>{if(!gate.querySelector('input,button')){const section=panel('Connection is taking longer than expected','The workspace service may be waking up or unavailable. Please try again in a moment.');button(section,'Retry',()=>location.reload());}},12000);
+  let session;try{session=await signIn();}finally{clearTimeout(startupTimer);}
+  panel('Loading workspace…','Checking your access and loading profiles.');
   const {error:joinError}=await client.rpc('join_workbench');
   if(joinError)throw joinError;
   const {data:members,error}=await client.from('workbench_members').select('*');

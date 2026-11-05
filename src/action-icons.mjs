@@ -1,4 +1,6 @@
 const paths={
+ archive:'<path d="M3 3h18v5H3zM5 8v13h14V8M9 12h6"/>',
+ restore:'<path d="M3 10a9 9 0 1 1 2 8M3 4v6h6M12 7v6l4 2"/>',
  plus:'<path d="M12 5v14M5 12h14"/>',
  edit:'<path d="m15 5 4 4M4 20l4-1L20 7a2.8 2.8 0 0 0-4-4L4 15l-1 6Z"/>',
  download:'<path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/>',
@@ -11,7 +13,7 @@ const paths={
  list:'<path d="M9 6h12M9 12h12M9 18h12M3 6h1m-1 6h1m-1 6h1"/>',
  copy:'<rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V3H3v13h5"/>'
 };
-const actions={prepareupdate:['edit',false],reviewback:['back',false],editreport:['edit',true],exportreport:['download',false],draftreport:['draft',false],removereportrow:['trash',true],addrecord:['plus',false],addreportdecision:['plus',false],addreportnote:['plus',false],newtask:['plus',false],newproj:['plus',false],newreq:['send',false],comment:['send',false]};
+const actions={archiveproject:['archive',true],restoreproject:['restore',false],deleteproject:['trash',true],prepareupdate:['edit',false],reviewback:['back',false],editreport:['edit',true],exportreport:['download',false],draftreport:['draft',false],removereportrow:['trash',true],addrecord:['plus',false],addreportdecision:['plus',false],addreportnote:['plus',false],newtask:['plus',false],newproj:['plus',false],newreq:['send',false],comment:['send',false]};
 export function decorateActions(root=document){
  const buttons=[...(root.matches?.('button')?[root]:[]),...root.querySelectorAll('button')];
  for(const b of buttons){

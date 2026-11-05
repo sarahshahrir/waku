@@ -121,3 +121,14 @@ The history selector previews older reviews; PDF exports use the selected review
 If source records change, the dashboard flags the difference and preserves the
 previous reviewed report until you prepare a new one. Draft exports are labeled
 DRAFT. Testing can be marked not applicable, independently of missing test data.
+
+## Archive and delete projects
+
+Open a project and use the archive icon to hide it from active projects and daily
+task lists. Its tasks, delivery records, and reviewed reports remain stored.
+Find it under **Projects → Archived**, open it, and choose **Restore project**.
+
+The trash icon opens permanent deletion confirmation. Type the exact project name
+to delete the project, its assigned tasks/requests, comments, records, and report
+history. Other projects are preserved, and links from remaining tasks to deleted
+tasks are removed. Changes are confirmed only after database acknowledgement.

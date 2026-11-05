@@ -424,8 +424,8 @@ function mk(r){
 const byId=id=>TASKS.find(t=>t.id===id);
 const link=(a,b)=>{const x=byId(a),y=byId(b);if(x&&y){x.related.push(b);y.related.push(a)}};
 const isWork=t=>t.type!=='request';
-const work=()=>TASKS.filter(isWork);
-const reqs=()=>TASKS.filter(t=>!isWork(t));
+const work=()=>TASKS.filter(t=>isWork(t)&&!proj(t.project)?.archivedAt);
+const reqs=()=>TASKS.filter(t=>!isWork(t)&&!proj(t.project)?.archivedAt);
 const isOver=t=>t.due&&t.status!=='done'&&t.due<todayStr;
 /* ---------- state ---------- */
 const S={page:'home',pid:null,tab:'overview',view:'list',group:'status',sort:'due',f:{status:'',priority:'',project:'',due:''},pf:{status:'',priority:'',assignee:'',sort:'due'},sel:new Set(),open:null,fresh:false,inbox:'untriaged',teamF:{member:'',project:''},repF:{project:'',range:30},side:false,saveTxt:''};
@@ -470,7 +470,7 @@ function selChip(kind,id,field,val,opts){
  return `<span class="sel ${cls}">${kind==='plain'?'':'<i></i>'}<select data-set="${field}" data-id="${esc(id)}" aria-label="${esc(field)}">${opts.map(o=>`<option value="${esc(o[0])}"${o[0]===val?' selected':''}>${esc(o[1])}</option>`).join('')}</select></span>`;
 }
 const userOpts=(none)=>[['',none||'Unassigned'],...USERS.map(u=>[u.id,u.name])];
-const projOpts=()=>[['','No project'],...PROJECTS.map(p=>[p.id,p.name])];
+const projOpts=(current='')=>[['','No project'],...PROJECTS.filter(p=>!p.archivedAt||p.id===current).map(p=>[p.id,p.name+(p.archivedAt?' (archived)':'')])];
 function taskRow(t,o){
  o=o||{};const over=isOver(t);
  return `<div class="row ${t.status==='done'?'done':''}">
@@ -576,13 +576,15 @@ PAGES.inbox=()=>{
  <div class="tabs">${tabs.map(([k,l])=>`<button class="${S.inbox===k?'on':''}" data-a="inboxtab" data-t="${k}">${l}<span class="n">${all.filter(r=>r.triage===k).length}</span></button>`).join('')}</div>
  <div class="panel-card">${list.length?list.map(card).join(''):empty(S.inbox==='untriaged'?'Inbox zero':'Nothing here','New requests land in Untriaged. Anyone can submit one with a title and a short description.','<button class="btn primary" data-a="newreq">Submit a request</button>')}</div></div>`;
 };
-PAGES.projects=()=>`<div class="wrap"><div class="pagehead"><div><h2>Projects</h2><p>${PROJECTS.length} projects</p></div><span class="spacer"></span><button class="btn primary" data-a="newproj">${ico('plus')}New project</button></div>
- <div class="pgrid">${PROJECTS.map(p=>{const ts=work().filter(t=>t.project===p.id),d=ts.filter(t=>t.status==='done').length,pc=ts.length?Math.round(d/ts.length*100):0,b=ts.filter(t=>t.status==='blocked').length;
+PAGES.projects=()=>`<div class="wrap"><div class="pagehead"><div><h2>Projects</h2><p>${PROJECTS.filter(p=>!p.archivedAt).length} active · ${PROJECTS.filter(p=>p.archivedAt).length} archived</p></div><span class="spacer"></span><button class="btn primary" data-a="newproj">${ico('plus')}New project</button></div>
+ <div class="toolbar"><div class="seg" aria-label="Project visibility"><button data-a="projectview" data-view="active" class="${S.projectView!=='archived'?'on':''}">Active</button><button data-a="projectview" data-view="archived" class="${S.projectView==='archived'?'on':''}">Archived</button></div></div>
+ <div class="pgrid">${PROJECTS.filter(p=>S.projectView==='archived'?!!p.archivedAt:!p.archivedAt).map(p=>{const ts=TASKS.filter(isWork).filter(t=>t.project===p.id),d=ts.filter(t=>t.status==='done').length,pc=ts.length?Math.round(d/ts.length*100):0,b=ts.filter(t=>t.status==='blocked').length;
  return `<button class="pcard" data-a="project" data-id="${p.id}"><div style="display:flex;gap:8px;align-items:center;margin-bottom:6px"><span class="tag ${p.status==='At risk'?'amber':p.status==='On track'?'green':''}">${p.status}</span>${b?`<span class="tag red">${b} blocked</span>`:''}<span class="hint" style="margin-left:auto">${p.id}</span></div><h3>${esc(p.name)}</h3><p>${esc(p.desc)}</p>
- <div class="bar"><div style="width:${pc}%"></div></div><div style="display:flex;align-items:center;margin-top:8px;color:var(--ink2);font-size:13px"><span>${d} of ${ts.length} tasks done</span><span style="margin-left:auto;display:flex;gap:-4px">${p.members.slice(0,4).map(m=>av(m)).join('')}</span></div></button>`}).join('')}</div></div>`;
+ <div class="bar"><div style="width:${pc}%"></div></div><div style="display:flex;align-items:center;margin-top:8px;color:var(--ink2);font-size:13px"><span>${d} of ${ts.length} tasks done</span><span style="margin-left:auto;display:flex;gap:-4px">${p.members.slice(0,4).map(m=>av(m)).join('')}</span></div></button>`}).join('')||empty(S.projectView==='archived'?'No archived projects':'No active projects',S.projectView==='archived'?'Archived projects appear here. Open one to restore it.':'Create a project to start tracking work.')}</div></div>`;
 PAGES.project=()=>{
- const p=proj(S.pid);const ts=work().filter(t=>t.project===p.id);
- const head=`<div class="pagehead"><div><div class="hint" style="margin-bottom:4px"><button style="border:0;background:none;padding:0;color:var(--accent)" data-a="nav" data-p="projects">Projects</button> / ${p.id}</div><h2>${esc(p.name)}</h2></div><span class="tag ${p.status==='At risk'?'amber':p.status==='On track'?'green':''}">${p.status}</span><span class="spacer"></span><button class="btn primary" data-a="newtask" data-project="${p.id}">${ico('plus')}Add task</button></div>
+ const p=proj(S.pid);const ts=TASKS.filter(t=>isWork(t)&&t.project===p.id);
+ const head=`<div class="pagehead"><div><div class="hint" style="margin-bottom:4px"><button style="border:0;background:none;padding:0;color:var(--accent)" data-a="nav" data-p="projects">Projects</button> / ${p.id}</div><h2>${esc(p.name)}</h2></div><span class="tag ${p.status==='At risk'?'amber':p.status==='On track'?'green':''}">${p.status}</span><span class="spacer"></span>${p.archivedAt?'<span class="tag">Archived</span>':`<button class="btn primary" data-a="newtask" data-project="${p.id}">${ico('plus')}Add task</button>`}<button class="btn" data-a="${p.archivedAt?'restoreproject':'archiveproject'}" title="${p.archivedAt?'Restore project':'Archive project'}" aria-label="${p.archivedAt?'Restore project':'Archive project'}">${p.archivedAt?'Restore project':'Archive project'}</button><button class="btn danger" data-a="deleteproject" title="Delete project" aria-label="Delete project">Delete project</button></div>
+ ${p.archivedAt?`<div class="report-source"><b>This project is archived.</b><p>It is hidden from active projects and daily task lists. Its tasks, records and report history are retained. Restore it to return it to active work.</p></div>`:''}
  <div class="tabs">${[['overview','Overview'],['status','Status report'],['records','Delivery records'],['board','Board'],['list','List']].map(([k,l])=>`<button class="${S.tab===k||(S.tab==='prepare'&&k==='status')?'on':''}" data-a="ptab" data-t="${k}">${l}</button>`).join('')}</div>`;
  if(S.tab==='status')return `<div class="wrap">${head}${window.ProjectReport.dashboard(p,TASKS,{snapshotId:S.reportSnapshotId})}</div>`;
  if(S.tab==='prepare')return `<div class="wrap">${head}${window.ProjectReport.preparationHeader(S.reportStep||'records')}${S.reportStep==='review'?'<section class="panel-card report-body"><button class="btn sm" data-a="reviewback">Back to records</button>'+window.ProjectReport.reviewEditor(p,window.ProjectReport.draftSummary(p,TASKS))+'</section>':window.ProjectReport.recordsView(p)}</div>`;
@@ -685,7 +687,7 @@ function renderDrawer(){
   <label>Assignee</label><div style="display:flex;gap:6px;align-items:center">${av(t.assignee)}${selChip('plain',t.id,'assignee',t.assignee||'',userOpts())}</div>
   <label>Priority</label><div>${selChip('pri',t.id,'priority',t.priority,PRI)}</div>
   <label>Due date</label><div><input type="date" data-set="due" data-id="${t.id}" value="${t.due||''}"></div>
-  <label>Project</label><div>${selChip('plain',t.id,'project',t.project||'',projOpts())}</div>
+  <label>Project</label><div>${selChip('plain',t.id,'project',t.project||'',projOpts(t.project))}</div>
  </div>
  <div class="sec" style="margin-top:0"><h4>Description</h4><textarea class="desc" data-blur="desc" data-id="${t.id}" placeholder="Add context, links or acceptance criteria" aria-label="Description">${esc(t.desc)}</textarea></div>
  <div class="sec"><h4>Related work</h4>${rel.map(r=>`<div class="row" style="border:1px solid var(--line);border-radius:8px;margin-bottom:6px">${typeDot(r)}<span class="tid">${r.id}</span><button class="title" data-a="open" data-id="${r.id}">${esc(r.title)}</button><span class="tag">${sLabel[r.status]}</span></div>`).join('')}
@@ -749,7 +751,7 @@ document.addEventListener('click',async e=>{
  if(!e.target.closest('.searchwrap'))$('#results').hidden=true;
  if(!el)return;
  const a=el.dataset.a,id=el.dataset.id;
- if(['nav','project','ptab','prepareupdate','reviewback','draftreport','editreport','mclose','newtask','newreq','newproj'].includes(a)&&!reportCanLeave(()=>el.click()))return;
+ if(['nav','project','ptab','prepareupdate','reviewback','draftreport','editreport','mclose','archiveproject','restoreproject','deleteproject','projectview','newtask','newreq','newproj'].includes(a)&&!reportCanLeave(()=>el.click()))return;
  switch(a){
   case 'nav':nav(el.dataset.p);if(el.dataset.p==='inbox')S.inbox=S.inbox;break;
   case 'side':S.side=!S.side;renderSide();break;
@@ -758,6 +760,16 @@ document.addEventListener('click',async e=>{
   case 'mclose':mclose();break;
   case 'newtask':newTaskModal(el.dataset.project||(S.page==='project'?S.pid:''));break;
   case 'newreq':newReqModal();break;
+  case 'projectview':S.projectView=el.dataset.view;renderMain();break;
+  case 'archiveproject':case 'restoreproject':{
+   const p=proj(S.pid);el.disabled=true;
+   try{if(a==='archiveproject')window.ProjectLifecycle.archiveProject(p,ME.id);else window.ProjectLifecycle.restoreProject(p);await workspace.flush();renderAll();toast(a==='archiveproject'?'Project archived. Find it under Projects → Archived.':'Project restored.');}
+   catch(error){toast('Could not save the project change. Please check the connection.');el.disabled=false;}break;
+  }
+  case 'deleteproject':{
+   const p=proj(S.pid),count=TASKS.filter(t=>t.project===p.id).length;
+   modal(`<h3>Delete ${esc(p.name)}?</h3><p>This permanently removes this project and its <b>${count} task${count===1?'':'s'}</b>, delivery records, comments and reviewed report history. Other projects are kept. This cannot be undone.</p><p class="hint">To keep its history, cancel and archive the project instead.</p><form data-form="deleteproject" data-project="${esc(p.id)}"><label class="l">Type <b>${esc(p.name)}</b> to confirm<input class="fld" name="confirmation" autocomplete="off" required autofocus></label><p class="err" id="delete-project-error" role="alert"></p><div class="acts"><button class="btn" data-a="mclose" type="button">Cancel</button><button class="btn danger" type="submit">Delete permanently</button></div></form>`);break;
+  }
   case 'newproj':newProjModal();break;
   case 'prepareupdate':S.tab='prepare';S.reportStep='records';renderMain();$('#main').scrollTop=0;break;
   case 'reviewback':S.reportStep='records';renderMain();$('#main').scrollTop=0;break;
@@ -835,6 +847,11 @@ document.addEventListener('change',e=>{const form=e.target.closest('form[data-fo
 window.addEventListener('beforeunload',e=>{if(document.querySelector('form[data-report-dirty="true"]')){e.preventDefault();e.returnValue='';}});
 document.addEventListener('submit',async e=>{
  e.preventDefault();const f=e.target,kind=f.dataset.form,d=Object.fromEntries(new FormData(f));
+ if(kind==='deleteproject'){
+  const submit=f.querySelector('[type="submit"]');
+  try{const next=window.ProjectLifecycle.deleteProject({projects:PROJECTS,tasks:TASKS},f.dataset.project,d.confirmation);submit.disabled=true;submit.textContent='Deleting…';PROJECTS.splice(0,PROJECTS.length,...next.projects);TASKS=next.tasks;S.open=null;await workspace.flush();mclose();S.pid=null;S.projectView='active';nav('projects');toast('Project deleted.');}
+  catch(error){$('#delete-project-error').textContent=error.message;submit.disabled=false;submit.textContent='Delete permanently';}return;
+ }
  if(kind==='deliveryrecords'){
   const submit=f.querySelector('[type="submit"]');
   try{const next=window.ProjectReport.readRecords(f);submit.disabled=true;submit.textContent='Saving records…';proj(S.pid).deliveryRecords=next;await workspace.flush();f.dataset.reportDirty='false';S.tab='prepare';S.reportStep='review';renderAll();$('#main').scrollTop=0;toast('Records saved. Review your narrative next.');}
